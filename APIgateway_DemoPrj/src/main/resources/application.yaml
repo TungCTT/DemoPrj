@@ -1,0 +1,51 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # Public routes — Auth
+            - id: user-service-auth
+              uri: ${USER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/auth/**
+
+            # Public routes — Actuator (no auth, for CB status polling)
+            - id: user-service-actuator
+              uri: ${USER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/actuator/**
+
+            # Protected routes
+            - id: user-service
+              uri: ${USER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/users/**
+              filters:
+                - AuthenticationFilter
+
+            - id: order-service
+              uri: ${ORDER_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/orders/**
+              filters:
+                - AuthenticationFilter
+
+jwt:
+  secret: ${JWT_SECRET}
+
+management:
+  server:
+    port: 9090
+  endpoint:
+    health:
+      show-details: always
+  endpoints:
+    web:
+      exposure:
+        include: health

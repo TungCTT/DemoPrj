@@ -1,0 +1,147 @@
+services:
+
+  # ──────────────────────────────────────────────────────────
+  # DATABASE — UserService PostgreSQL
+  # ──────────────────────────────────────────────────────────
+  userservice-postgres:
+    image: postgres:16-alpine
+    container_name: userservice_postgres
+    environment:
+      POSTGRES_DB: userservice_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - userservice_postgres_data:/var/lib/postgresql/data
+    networks:
+      - demoprj-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────
+  # DATABASE — OrderService PostgreSQL
+  # ──────────────────────────────────────────────────────────
+  orderservice-postgres:
+    image: postgres:16-alpine
+    container_name: orderservice_postgres
+    environment:
+      POSTGRES_DB: orderservice_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - orderservice_postgres_data:/var/lib/postgresql/data
+    networks:
+      - demoprj-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────
+  # SERVICE — UserService (port 8081)
+  # ──────────────────────────────────────────────────────────
+  user-service:
+    build:
+      context: ./UserService_DemoPrj
+      dockerfile: Dockerfile
+    container_name: userservice_app
+    depends_on:
+      userservice-postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://userservice-postgres:5432/userservice_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      # Feign client: trỏ OrderService qua Docker network hostname
+      ORDER_SERVICE_URL: http://order-service:8082
+      # JWT secret phải giống Gateway
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8081:8081"
+    networks:
+      - demoprj-network
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────
+  # SERVICE — OrderService (port 8082)
+  # ──────────────────────────────────────────────────────────
+  order-service:
+    build:
+      context: ./OrderService_DemoPrj
+      dockerfile: Dockerfile
+    container_name: orderservice_app
+    depends_on:
+      orderservice-postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://orderservice-postgres:5432/orderservice_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    ports:
+      - "8082:8082"
+    networks:
+      - demoprj-network
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────
+  # GATEWAY — API Gateway (port 8080)
+  # ──────────────────────────────────────────────────────────
+  api-gateway:
+    build:
+      context: ./APIgateway_DemoPrj
+      dockerfile: Dockerfile
+    container_name: apigateway_app
+    depends_on:
+      - user-service
+      - order-service
+    environment:
+      # Trỏ route URIs qua Docker network hostname
+      USER_SERVICE_URL: http://user-service:8081
+      ORDER_SERVICE_URL: http://order-service:8082
+
+      # JWT secret phải giống UserService
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8080:8080"
+    networks:
+      - demoprj-network
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────
+  # FRONTEND — Nginx serving static files (port 3000)
+  # ──────────────────────────────────────────────────────────
+  frontend:
+    image: nginx:alpine
+    container_name: frontend_app
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    ports:
+      - "3000:80"
+    networks:
+      - demoprj-network
+    restart: unless-stopped
+
+# ──────────────────────────────────────────────────────────
+# VOLUMES
+# ──────────────────────────────────────────────────────────
+volumes:
+  userservice_postgres_data:
+    driver: local
+  orderservice_postgres_data:
+    driver: local
+
+# ──────────────────────────────────────────────────────────
+# NETWORK
+# ──────────────────────────────────────────────────────────
+networks:
+  demoprj-network:
+    driver: bridge

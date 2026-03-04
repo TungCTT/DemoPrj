@@ -1,0 +1,12 @@
+.git
+.gitignore
+README.md
+.gradle
+build
+.idea
+*.iml
+*.iws
+*.ipr
+.DS_Store
+.env
+.env.local

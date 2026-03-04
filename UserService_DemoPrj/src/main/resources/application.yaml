@@ -1,0 +1,82 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/userservice_db}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        globally_quoted_identifiers: true
+        jdbc:
+          batch_size: 20
+          fetch_size: 50
+  cloud:
+    openfeign:
+      okhttp:
+        enabled: true
+      # Tắt circuit breaker tích hợp sẵn của Feign để tránh xung đột
+      # với @CircuitBreaker annotation của Resilience4j dùng trong Service layer
+      circuitbreaker:
+        enabled: false
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      orderService:
+        # Đăng ký CB với Spring Actuator Health để hiển thị trạng thái qua /actuator/health
+        register-health-indicator: true
+        # Loại cửa sổ đếm: COUNT_BASED (theo số lượng request) hoặc TIME_BASED (theo thời gian)
+        sliding-window-type: COUNT_BASED
+        # Số request trong cửa sổ trượt để tính tỷ lệ lỗi
+        sliding-window-size: 10
+        # Số request tối thiểu trước khi tính tỷ lệ lỗi (tránh trip quá sớm)
+        minimum-number-of-calls: 5
+        # Tỷ lệ lỗi (%) để chuyển sang OPEN
+        failure-rate-threshold: 50
+        # Thời gian (ms) ở trạng thái OPEN trước khi chuyển sang HALF_OPEN
+        wait-duration-in-open-state: 10000
+        # Số request cho phép trong trạng thái HALF_OPEN để kiểm tra
+        permitted-number-of-calls-in-half-open-state: 3
+        # Tự động chuyển sang HALF_OPEN sau wait-duration (không cần trigger thủ công)
+        automatic-transition-from-open-to-half-open-enabled: true
+        # Các exception nào được tính là lỗi
+        record-exceptions:
+          - java.lang.Exception
+  timelimiter:
+    instances:
+      orderService:
+        timeout-duration: 3s
+        cancel-running-future: true
+
+logging:
+  level:
+    feign.okhttp.OkHttpClient: DEBUG
+    org.springframework.cloud.openfeign: DEBUG
+    io.github.resilience4j: DEBUG
+
+order-service:
+  url: ${ORDER_SERVICE_URL:http://localhost:8082}
+
+management:
+  endpoint:
+    health:
+      show-details: always
+  endpoints:
+    web:
+      exposure:
+        include: health
+  health:
+    circuitbreakers:
+      enabled: true
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-ms: 86400000  # 24 giờ
+

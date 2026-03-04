@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DemoPrj — Dashboard</title>
+    <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar">
+    <div class="navbar-brand">🔌 Demo<span>Prj</span></div>
+    <div class="navbar-right">
+        <span class="navbar-user">👤 <span id="welcome-name"></span></span>
+        <button class="btn btn-danger btn-sm" id="btn-logout">Đăng xuất</button>
+    </div>
+</nav>
+
+<div class="dashboard">
+
+    <!-- ── Col 1, Row 1: Circuit Breaker Status ── -->
+    <div class="card cb-status-card">
+        <div class="card-title">⚡ Circuit Breaker — orderService</div>
+        <div class="cb-badge unknown" id="cb-badge">⚪ UNKNOWN</div>
+        <p id="cb-desc">Đang lấy trạng thái...</p>
+
+        <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border)">
+            <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:8px; font-weight:600; text-transform:uppercase; letter-spacing:1px">Thông số CB</div>
+            <div style="font-size:0.82rem; color:var(--text-muted); line-height:2">
+                🪟 Sliding window: <code>10 requests</code><br/>
+                📊 Min calls: <code>5</code><br/>
+                🚨 Failure threshold: <code>50%</code><br/>
+                ⏱ Wait in OPEN: <code>10 giây</code><br/>
+                🔁 HALF_OPEN calls: <code>3</code>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Col 2, Row 1: Demo Guide ── -->
+    <div class="card guide-card">
+        <div class="card-title">📋 Hướng dẫn Demo Circuit Breaker</div>
+        <ol class="steps">
+            <li>
+                <span class="step-num">1</span>
+                <span>Hệ thống bình thường — nhấn <strong>Xem Orders</strong> để xác nhận circuit <strong>CLOSED</strong> 🟢</span>
+            </li>
+            <li>
+                <span class="step-num">2</span>
+                <span>Dừng Order Service: chạy lệnh<br/><code>docker compose stop order-service</code></span>
+            </li>
+            <li>
+                <span class="step-num">3</span>
+                <span>Nhấn <strong>Auto Stress Test</strong> để gửi nhiều request liên tiếp → tỷ lệ lỗi vượt <strong>50%</strong></span>
+            </li>
+            <li>
+                <span class="step-num">4</span>
+                <span>Quan sát badge chuyển <strong>CLOSED → OPEN</strong> 🔴 — các request tiếp theo nhận <strong>FALLBACK</strong> ngay</span>
+            </li>
+            <li>
+                <span class="step-num">5</span>
+                <span>Chờ <strong>10 giây</strong> → badge tự chuyển sang <strong>HALF_OPEN</strong> 🟡</span>
+            </li>
+            <li>
+                <span class="step-num">6</span>
+                <span>Khởi lại Order Service:<br/><code>docker compose start order-service</code></span>
+            </li>
+            <li>
+                <span class="step-num">7</span>
+                <span>Nhấn <strong>Xem Orders</strong> một lần → thành công → circuit về <strong>CLOSED</strong> 🟢</span>
+            </li>
+        </ol>
+    </div>
+
+    <!-- ── Col 1, Row 2: Action Panel ── -->
+    <div class="card action-card">
+        <div class="card-title">🎮 Actions</div>
+
+        <!-- Get Orders -->
+        <div class="action-group">
+            <div class="action-group-title">📦 Xem Orders của tôi</div>
+            <div class="action-row">
+                <button class="btn btn-secondary" id="btn-get-orders">
+                    GET /users/{id}/orders
+                </button>
+            </div>
+            <div style="font-size:0.78rem; color:var(--text-muted); margin-top:6px">
+                Gọi UserService → UserService gọi OrderService (qua Feign + CB)
+            </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border); margin: 16px 0"></div>
+
+        <!-- Create Order -->
+        <div class="action-group">
+            <div class="action-group-title">🛒 Tạo Order mới</div>
+            <div class="form-row">
+                <div class="form-group" style="margin:0">
+                    <label>Sản phẩm</label>
+                    <input type="text" id="product-name" placeholder="Tên sản phẩm" value="Demo Product" />
+                </div>
+                <div class="form-group" style="margin:0">
+                    <label>SL</label>
+                    <input type="number" id="product-qty" value="1" min="1" />
+                </div>
+                <div class="form-group" style="margin:0">
+                    <label>Giá (VNĐ)</label>
+                    <input type="number" id="product-price" value="99000" min="0" />
+                </div>
+            </div>
+            <button class="btn btn-secondary" id="btn-create-order">
+                POST /orders
+            </button>
+        </div>
+
+        <div style="border-top:1px solid var(--border); margin: 16px 0"></div>
+
+        <!-- Stress Test -->
+        <div class="action-group">
+            <div class="action-group-title">⚡ Auto Stress Test</div>
+            <div class="stress-config">
+                <div class="form-group">
+                    <label>Số requests</label>
+                    <input type="number" id="stress-count" value="10" min="1" max="50" />
+                </div>
+                <div class="form-group">
+                    <label>Delay (ms)</label>
+                    <input type="number" id="stress-delay" value="300" min="0" max="2000" />
+                </div>
+                <button class="btn btn-stress" id="btn-stress">🚀 Chạy</button>
+            </div>
+            <div id="stress-progress-wrap" class="progress-wrap">
+                <div class="progress-bar-bg">
+                    <div class="progress-bar" id="stress-bar"></div>
+                </div>
+                <div class="progress-label" id="stress-label">0 / 10 requests</div>
+            </div>
+            <div style="font-size:0.78rem; color:var(--text-muted); margin-top:6px">
+                Gọi GET /users/{id}/orders liên tiếp để kích hoạt Circuit Breaker
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Col 2, Row 2-3: Request Log ── -->
+    <div class="card log-card">
+        <div class="log-header">
+            <div class="card-title" style="margin:0">📜 Request Log</div>
+            <button class="btn btn-secondary btn-sm" id="btn-clear-log">Xóa log</button>
+        </div>
+        <div class="log-table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Thời gian</th>
+                        <th>Endpoint</th>
+                        <th>HTTP</th>
+                        <th>Thời lượng</th>
+                        <th>Kết quả</th>
+                        <th>Chi tiết</th>
+                    </tr>
+                </thead>
+                <tbody id="log-tbody">
+                    <tr>
+                        <td colspan="6" class="log-empty">Chưa có request nào. Hãy thử nhấn một action ở bên trái.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="js/api.js"></script>
+<script src="js/logger.js"></script>
+<script src="js/dashboard.js"></script>
+</body>
+</html>
+
